@@ -119,18 +119,20 @@ const RepositorySection = memo(function RepositorySection(props: {
             size="sm"
             variant="ghost"
             part="row"
+            multiline
             {...(expandable
               ? {
                   "aria-expanded": expanded,
                   "aria-controls": expanded ? bodyId : undefined,
                   onClick: () => props.onToggle(props.sectionKey),
+                  className: "items-start",
                 }
               : {
                   role: "group",
                   "aria-label": detail
                     ? gt`${{ label: props.name }}: ${{ value: detail }}`
                     : props.name,
-                  className: "cursor-default [&:active:not([aria-haspopup])]:scale-100",
+                  className: "cursor-default items-start [&:active:not([aria-haspopup])]:scale-100",
                   render: <div tabIndex={0} />,
                 })}
           />
@@ -149,21 +151,20 @@ const RepositorySection = memo(function RepositorySection(props: {
         }
       >
         <Chevron
-          className={cn(THREAD_DETAILS_PANEL_CHEVRON_CLASS, !expandable && "invisible")}
+          className={cn(THREAD_DETAILS_PANEL_CHEVRON_CLASS, "mt-0.5", !expandable && "invisible")}
           aria-hidden
         />
-        <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-          <span dir={textDirection(props.name)} className="min-w-0 max-w-2/3 truncate">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span dir={textDirection(props.name)} className="truncate">
             {props.name}
           </span>
-          <span
-            dir={detailDir}
-            className="min-w-0 flex-1 truncate font-normal text-muted-foreground"
-          >
-            {detail}
-          </span>
-          {summary?.isRepository ? (
-            <span className="ml-auto flex shrink-0 items-baseline gap-2 ps-2 font-mono tabular-nums">
+          {detail ? (
+            <span dir={detailDir} className="truncate font-normal text-muted-foreground">
+              {detail}
+            </span>
+          ) : null}
+          {summary?.isRepository && (summary.pullRequest || summary.changedFiles > 0) ? (
+            <span className="flex items-baseline gap-2 font-mono tabular-nums">
               {summary.pullRequest ? (
                 <span className="font-sans font-normal text-muted-foreground">
                   #{summary.pullRequest.number}
