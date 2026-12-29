@@ -1,0 +1,65 @@
+name: Add-ons web build
+
+on:
+  push:
+    branches: [mine]
+    paths:
+      - .github/workflows/addons-web.yml
+      - addons/**
+      - apps/web/**
+      - packages/**
+      - pnpm-lock.yaml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: addons-web
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Test
+        working-directory: apps/web
+        run: ../../node_modules/.bin/vp test run --project unit src/addons
+      - name: Build
+        working-directory: apps/web
+        run: ../../node_modules/.bin/vp build
+      - name: Pack
+        run: |
+          mkdir -p out/web
+          cp -R apps/web/dist/. out/web/
+          find out/web -name '*.map' -delete
+          cp -R addons/themes out/themes
+          cp LICENSE out/LICENSE
+          echo "$(cat addons/T3_VERSION) ${GITHUB_SHA::8}" > out/VERSION
+          tar -czf web.tar.gz -C out .
+          sha256sum web.tar.gz > web.tar.gz.sha256
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat addons/T3_VERSION)
+          tag="web-v$version"
+          notes="Unofficial. A personal build of the web UI from a fork of the T3 Code source, for the desktop app $version. Not affiliated with, endorsed by, or maintained by T3 Tools.
+
+          Commit ${GITHUB_SHA::8}. To install: see addons/README.md."
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" web.tar.gz web.tar.gz.sha256 --clobber -R "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --notes "$notes" --latest -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" web.tar.gz web.tar.gz.sha256 --target "$GITHUB_SHA" \
+              --title "Unofficial web build for $version" --notes "$notes" --latest -R "$GITHUB_REPOSITORY"
+          fi
