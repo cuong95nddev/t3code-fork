@@ -11,21 +11,21 @@ on:
       - pnpm-lock.yaml
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: addons-web
   cancel-in-progress: true
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
       - run: |
@@ -47,11 +47,33 @@ jobs:
           echo "$(cat addons/T3_VERSION) ${GITHUB_SHA::8}" > out/VERSION
           tar -czf web.tar.gz -C out .
           sha256sum web.tar.gz > web.tar.gz.sha256
+          cp addons/T3_VERSION T3_VERSION
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web
+          path: |
+            web.tar.gz
+            web.tar.gz.sha256
+            T3_VERSION
+          retention-days: 1
+
+  # Apart from the build, whose dependencies must not run with a token that can write.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(cat addons/T3_VERSION)
+          version=$(cat T3_VERSION)
+          [[ "$version" =~ ^[0-9A-Za-z.-]+$ ]]
           tag="web-v$version"
           notes="Unofficial. A personal build of the web UI from a fork of the T3 Code source, for the desktop app $version. Not affiliated with, endorsed by, or maintained by T3 Tools.
 
