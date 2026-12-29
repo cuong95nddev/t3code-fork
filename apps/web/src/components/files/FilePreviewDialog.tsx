@@ -8,6 +8,7 @@ import { T } from "gt-react";
 import { PanelRightIcon } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, Suspense, useState } from "react";
 
+import { hasCenter } from "~/addons/center-tabs/placement";
 import type { DraftId } from "../../composerDraftStore";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { getClientSettings } from "../../hooks/useSettings";
@@ -100,6 +101,7 @@ export function openFileLinkFromChat(
 ): void {
   const panels = useRightPanelStore.getState();
   if (
+    hasCenter() ||
     getClientSettings().fileLinkOpenTarget === "panel" ||
     relativePath === "." ||
     /[\\/]$/.test(relativePath)

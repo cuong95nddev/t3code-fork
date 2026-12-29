@@ -79,3 +79,43 @@ it("activates the focused action with Space or Enter", async () => {
   press("Enter");
   await expect(third).resolves.toBe("rename");
 });
+
+it("stays open on an item that is picked in place, and shows its new state", async () => {
+  using _fixture = setup();
+  let shown = true;
+  const entries = (): Parameters<typeof showContextMenuFallback>[0] => [
+    { id: "first", label: "First" },
+    {
+      id: "time",
+      label: "Time",
+      checked: shown,
+      onPick: () => {
+        shown = !shown;
+        return entries();
+      },
+    },
+  ];
+  showContextMenuFallback([
+    {
+      id: "display",
+      label: "Display",
+      get children() {
+        return entries();
+      },
+    },
+  ]);
+  press("End");
+  press("ArrowRight");
+  press("ArrowDown");
+  for (const checked of ["false", "true", "false"]) {
+    press("Enter");
+    expect(label()).toBe("Time");
+    expect(document.activeElement?.getAttribute("aria-checked")).toBe(checked);
+    expect(document.querySelectorAll("[data-context-menu]")).toHaveLength(2);
+  }
+  press("ArrowLeft");
+  expect(label()).toBe("Display");
+  press("ArrowRight");
+  press("ArrowDown");
+  expect(document.activeElement?.getAttribute("aria-checked")).toBe("false");
+});

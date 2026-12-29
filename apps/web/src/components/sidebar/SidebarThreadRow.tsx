@@ -1,3 +1,6 @@
+import { projectNameColorClassName } from "~/addons/project-color/projectNameColor";
+import { usePreviewShown } from "~/addons/preview/previewShown";
+import { THREAD_PREVIEW_LINE_PX, ThreadPreviewLine } from "~/addons/preview/ThreadPreviewLine";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -601,13 +604,15 @@ export function sidebarCardHeightRem(input: {
   bottomFolds: boolean;
   titleLine: Exclude<SidebarRowLine, "hidden">;
   reservesWrappedTitle: boolean;
+  showsPreview?: boolean;
 }): number {
   return (
     (16 +
       20 +
       (input.middleFolds ? 0 : 24) +
       (input.bottomFolds ? 0 : input.titleLine === "bottom" ? 22 : 18) +
-      (input.reservesWrappedTitle ? 20 : 0)) /
+      (input.reservesWrappedTitle ? 20 : 0) +
+      (input.showsPreview ? THREAD_PREVIEW_LINE_PX : 0)) /
     16
   );
 }
@@ -1614,7 +1619,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
   const worktreeIndicator = worktreePath ? (
     <ThreadWorktreeIndicator thread={checkoutThread} />
-  ) : null;
+  ) : (
+    <GitBranchIcon aria-hidden className="size-3 shrink-0 text-icon-muted" />
+  );
   const branchLabel =
     checkoutThread.branch ||
     (worktreePath
@@ -1669,7 +1676,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return props.projectDisplayName ? (
           <span
             className={cn(
-              "truncate font-normal text-secondary-label text-xs",
+              "truncate font-normal text-xs",
+              projectNameColorClassName(props.project?.projectIcon, props.projectDisplayName),
               sidebarRowItemFlexClassName(token, titleStretches),
             )}
             dir={textDirection(props.projectDisplayName)}
@@ -1882,11 +1890,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // A growing title is hinted at one line: a card that has not painted yet can be one line short.
   // Summed in px at the 16px default, then set in rem so the card grows with the interface font
   // size like its contents do.
+  const [previewShown] = usePreviewShown();
+  const showsPreview = previewShown && thread.latestRun !== null && !props.preview;
   const cardHeight = `${sidebarCardHeightRem({
     middleFolds,
     bottomFolds,
     titleLine,
     reservesWrappedTitle: titleWraps && !titleGrows,
+    showsPreview,
   })}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
@@ -1894,6 +1905,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
     const inFolder = variant === "folder" || multiline;
+    const previews = inFolder && showsPreview;
+    const stacked = multiline || previews;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -1901,11 +1914,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       "[content-visibility:auto]",
       metaLine !== null && multiline
         ? outline
-          ? "[contain-intrinsic-size:auto_--spacing(10.5)]"
-          : "[contain-intrinsic-size:auto_--spacing(13.5)]"
-        : outline
-          ? "[contain-intrinsic-size:auto_--spacing(6)]"
-          : "[contain-intrinsic-size:auto_--spacing(9)]",
+          ? previews
+            ? "[contain-intrinsic-size:auto_--spacing(15)]"
+            : "[contain-intrinsic-size:auto_--spacing(10.5)]"
+          : previews
+            ? "[contain-intrinsic-size:auto_--spacing(18)]"
+            : "[contain-intrinsic-size:auto_--spacing(13.5)]"
+        : previews
+          ? outline
+            ? "[contain-intrinsic-size:auto_--spacing(10.5)]"
+            : "[contain-intrinsic-size:auto_--spacing(13.5)]"
+          : outline
+            ? "[contain-intrinsic-size:auto_--spacing(6)]"
+            : "[contain-intrinsic-size:auto_--spacing(9)]",
     );
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
@@ -1978,11 +1999,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               className={cn(
                 rowSurfaceClassName,
                 outline && skipOffscreenClassName,
-                multiline
+                stacked
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
-                // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline && "ps-3",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -1995,7 +2015,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           }
         >
           {/* `contents` keeps one-line rows a single flex row. */}
-          <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
+          <div className={stacked ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
             {inFolder || !shows("projectIcon") ? null : (
               <span
                 className={cn(
@@ -2175,6 +2195,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {props.sweepAction !== null ? dragDestination : null}
           </div>
+          {previews ? <ThreadPreviewLine threadKey={threadKey} read={leased} /> : null}
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
       </li>
@@ -2364,6 +2385,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {titleLineItems}
             </div>
           )}
+          {showsPreview ? <ThreadPreviewLine threadKey={threadKey} read={leased} /> : null}
           {metaLine}
         </div>
       </ThreadHoverCardTrigger>

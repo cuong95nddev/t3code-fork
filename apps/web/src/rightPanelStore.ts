@@ -172,6 +172,10 @@ export interface ThreadRightPanelState {
   surfaces: RightPanelSurface[];
   dismissedDeviceSurfaceIds?: string[];
   maximized?: true;
+  /** The tab shown in place of the chat; set only by the placement below. */
+  centerSurfaceId?: string;
+  /** Surfaces other than files that are tabs beside the chat instead of in the panel. */
+  centerIds?: string[];
   proactiveDiffTurnId?: RunId;
   proactiveSubagentsKey?: string;
   proactivePullRequestsKey?: string;
@@ -572,13 +576,32 @@ type RightPanelStoreData = Pick<
   "byThreadKey" | "threadPanelVisibilityByThreadKey"
 >;
 
+type SurfacePlacement = (
+  current: ThreadRightPanelState,
+  next: ThreadRightPanelState,
+  change: { readonly threadKey: string; readonly automatic: boolean },
+) => ThreadRightPanelState;
+let placeSurfaces: SurfacePlacement = (_current, next) => next;
+
+/** Lets a layout show some surfaces elsewhere than in the panel. */
+export const setSurfacePlacement = (placement: SurfacePlacement): void => {
+  placeSurfaces = placement;
+};
+
 const updateThread = (
   state: RightPanelStoreData,
   threadKey: string,
   updater: (current: ThreadRightPanelState) => ThreadRightPanelState,
+  automatic = false,
 ): RightPanelStoreData => {
   const current = state.byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
-  const byThreadKey = updateThreadStateMap(state.byThreadKey, threadKey, updater);
+  const byThreadKey = updateThreadStateMap(state.byThreadKey, threadKey, (before) => {
+    const after = updater(before);
+    // The pages' shared panels have no chat to put a surface beside.
+    return after === before || isPullRequestsPanelKey(threadKey)
+      ? after
+      : placeSurfaces(before, after, { threadKey, automatic });
+  });
   const next = byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
   let threadPanelVisibilityByThreadKey = state.threadPanelVisibilityByThreadKey;
 
@@ -607,7 +630,7 @@ const automaticUpdate = (
   threadKey: string,
   updater: (current: ThreadRightPanelState) => ThreadRightPanelState,
 ): Partial<RightPanelStoreState> => ({
-  ...updateThread(state, threadKey, updater),
+  ...updateThread(state, threadKey, updater, true),
 });
 
 // A side chat pane has no panel of its own, so its panel actions open in its parent's panel.
@@ -1028,6 +1051,13 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                       }
                     : {}),
                   ...(validThreadState?.maximized === true ? { maximized: true as const } : {}),
+                  ...(Array.isArray(validThreadState?.centerIds)
+                    ? {
+                        centerIds: validThreadState.centerIds.filter((id) =>
+                          surfaces.some((surface) => surface.id === id),
+                        ),
+                      }
+                    : {}),
                 },
               ];
             }),

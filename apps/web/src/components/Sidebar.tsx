@@ -199,7 +199,6 @@ import { cn } from "~/lib/utils";
 import {
   buildDraftActionMenuItems,
   buildGroupMenuItems,
-  buildSidebarThreadMenuItems,
   canMarkLatestRunUnread,
   joinMenuGroups,
   isThreadTriageAction,
@@ -277,6 +276,14 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import {
+  buildSidebarThreadMenuItems,
+  CARD_DISPLAY_SETTINGS_ACTION,
+  CardDisplayMenu,
+  isCardDisplayAction,
+  onSidebarContextMenu,
+} from "~/addons/card-display/CardDisplayMenu";
+import { SidebarModeToggle } from "~/addons/sidebar-mode/SidebarModeToggle";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import {
   composerDraftHasUserContent,
@@ -3500,6 +3507,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ),
         );
         if (clicked._tag === "Failure" || clicked.value === null) return;
+        // The other items of the submenu are carried out while it stays open
+        if (isCardDisplayAction(clicked.value)) {
+          if (clicked.value === CARD_DISPLAY_SETTINGS_ACTION) {
+            void router.navigate({ to: "/settings/appearance" });
+          }
+          return;
+        }
         if (
           threadActionRequiresOperate(clicked.value) &&
           !checkThreadOperations([thread], isThreadTriageAction(clicked.value), messages)
@@ -3808,8 +3822,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
+      <CardDisplayMenu />
       <SidebarContent
         ref={sidebarContentRef}
+        onContextMenu={onSidebarContextMenu}
         className={cn(
           "min-h-full",
           // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
@@ -3871,6 +3887,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchHighlight={searchHighlight}
               onClearSearch={clearThreadSearch}
             />
+            {projects.length > 0 ? <SidebarModeToggle /> : null}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
                 <SharedTooltipTrigger

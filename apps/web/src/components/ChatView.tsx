@@ -184,6 +184,7 @@ import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2T
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import {
+  cloneElement,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
@@ -479,6 +480,10 @@ import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
+import { CenterContent, CenterFile } from "~/addons/center-tabs/CenterFile";
+import { CenterTabs } from "~/addons/center-tabs/CenterTabs";
+import { addToCenter, showChat } from "~/addons/center-tabs/placement";
+import { isInCenter, panelPart } from "~/addons/center-tabs/placement.logic";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
@@ -1316,9 +1321,16 @@ export default function ChatView(props: ChatViewProps) {
   if (anchorRunSettled) {
     setTimelineAnchor({ threadKey: activeThreadKey, messageId: null });
   }
-  const storedRightPanelState = useRightPanelStore((state) =>
+  const threadSurfaces = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
+  const hasCenterTabs = !embedded && !prefersPlanSidebarSheet;
+  const centerSurfaces = hasCenterTabs
+    ? threadSurfaces.surfaces.filter((surface) => isInCenter(threadSurfaces, surface))
+    : [];
+  const centerSurface =
+    centerSurfaces.find((surface) => surface.id === threadSurfaces.centerSurfaceId) ?? null;
+  const storedRightPanelState = hasCenterTabs ? panelPart(threadSurfaces) : threadSurfaces;
   const rightPanelState = poppedOut
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
@@ -1332,7 +1344,7 @@ export default function ChatView(props: ChatViewProps) {
     selectThreadPreviewMiniPlayer(state.byThreadKey, activeThreadRef),
   );
   const panelTerminalIds = new Set(
-    rightPanelState.surfaces.flatMap((surface) =>
+    threadSurfaces.surfaces.flatMap((surface) =>
       surface.kind === "terminal" ? surface.terminalIds : [],
     ),
   );
@@ -1364,9 +1376,8 @@ export default function ChatView(props: ChatViewProps) {
     renderedRightPanelSurfaces.find(
       (surface) => surface.id === renderedRightPanelState?.activeSurfaceId,
     ) ?? null;
-  const previewMiniPlayerVisible = shouldRenderPreviewMiniPlayer(
-    activePreviewMiniPlayer?.source ?? null,
-    renderedRightPanelSurface,
+  const previewMiniPlayerVisible = [renderedRightPanelSurface, centerSurface].every((surface) =>
+    shouldRenderPreviewMiniPlayer(activePreviewMiniPlayer?.source ?? null, surface),
   );
   const canMaximizeRightPanel = rightPanelOpen;
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
@@ -3409,6 +3420,7 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
   const turnNavigationRef = useRef<TimelineTurnNavigation>(null);
   const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
+    if (centerSurface) return closeRightPanelSurface(centerSurface);
     if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
@@ -3433,7 +3445,7 @@ export default function ChatView(props: ChatViewProps) {
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
       "rightPanel.close": ({ event }) => {
-        if (!activeRightPanelSurface) return false;
+        if (!activeRightPanelSurface && !centerSurface) return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
       },
       "thread.copyReference": ({ event }) => {
@@ -4177,7 +4189,7 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
-      showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+      showThreadPanelControl={!inlineRightPanelOwnsTitleBar && centerSurface === null}
     />
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
@@ -4257,7 +4269,7 @@ export default function ChatView(props: ChatViewProps) {
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-            {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+            {inlineRightPanelOwnsTitleBar && !centerSurface ? threadPanelHeaderControl : null}
             <ChatHeader
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
@@ -4281,6 +4293,43 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              {...(centerSurface && activeThreadRef
+                ? {
+                    onShowChat: () => {
+                      showChat(activeThreadRef);
+                      scheduleComposerFocusStable();
+                    },
+                  }
+                : {})}
+              tabs={
+                hasCenterTabs && activeThreadRef ? (
+                  <CenterTabs
+                    threadRef={activeThreadRef}
+                    surfaces={centerSurfaces}
+                    shownId={centerSurface?.id}
+                    pendingIds={pendingFileSurfaceIds}
+                    terminalLabelsById={activeTerminalLabelsById}
+                    onShow={activateRightPanelSurfaceStable}
+                    onKeep={keepFileSurfaceStable}
+                    onClose={(closing) => {
+                      const [only] = closing;
+                      if (only && closing.length === 1) closeRightPanelSurface(only);
+                      else closeSelectedRightPanelSurfaces(closing);
+                    }}
+                    onCopyPath={copyRightPanelFilePathStable}
+                    add={{
+                      browser:
+                        canOperatePreview && browserAvailable
+                          ? () => addToCenter(activeThreadRef, "preview", createBrowserSurface)
+                          : undefined,
+                      terminal:
+                        activeProject !== null && canOperateTerminal
+                          ? () => addToCenter(activeThreadRef, "terminal", addTerminalSurfaceStable)
+                          : undefined,
+                    }}
+                  />
+                ) : null
+              }
             />
           </header>
         )}
@@ -4307,6 +4356,35 @@ export default function ChatView(props: ChatViewProps) {
             onDragLeave={workspaceFileDropHandlers.onDragLeave}
             onDrop={workspaceFileDropHandlers.onDrop}
           >
+            {centerSurface && activeThreadRef ? (
+              <CenterContent>
+                {centerSurface.kind === "file" ? (
+                  <CenterFile
+                    surface={centerSurface}
+                    threadRef={activeThreadRef}
+                    workspaceRoot={activeWorkspaceRoot}
+                    projectName={activeProject?.title ?? null}
+                    projectId={activeProject?.id}
+                    composerDraftTarget={composerDraftTarget}
+                    keybindings={keybindings}
+                    availableEditors={availableEditors}
+                    pending={pendingFileSurfaceIds.has(centerSurface.id)}
+                    onPendingChange={handleFilePendingChangeStable}
+                    onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}
+                    workspace={threadWorkspace}
+                    filesHead={filesHead}
+                  />
+                ) : (
+                  rightPanelContent &&
+                  cloneElement(rightPanelContent, {
+                    surface: centerSurface,
+                    surfaces: [centerSurface],
+                    activeSurfaceId: centerSurface.id,
+                    visible: true,
+                  })
+                )}
+              </CenterContent>
+            ) : null}
             <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
             <ChatBannerLane
@@ -4688,6 +4766,15 @@ export default function ChatView(props: ChatViewProps) {
                                 onPageScrollKeyUp={onComposerPageScrollKeyUpStable}
                                 onPageScrollRelease={onComposerPageScrollReleaseStable}
                                 onCompactContext={onComposerCompactContextStable}
+                                handoff={{
+                                  available:
+                                    freshSessionAvailable &&
+                                    canOperateThread &&
+                                    !activeEnvironmentUnavailable &&
+                                    missingWorkspace === null,
+                                  planMode: serverThread?.interactionMode === "plan",
+                                  contextWindow: activeContextWindow,
+                                }}
                                 onSend={onComposerSendStable}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                                 threadOwesWork={threadOwesWorkStable}
@@ -4870,7 +4957,7 @@ export default function ChatView(props: ChatViewProps) {
                       rightPanelOpen &&
                       renderedRightPanelSurface?.kind === "file" &&
                       renderedRightPanelSurface.attachment === undefined
-                    )
+                    ) && centerSurface === null
                   }
                   gitCwd={gitCwd}
                   workspace={threadWorkspace}

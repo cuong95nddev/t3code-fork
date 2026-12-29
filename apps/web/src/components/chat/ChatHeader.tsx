@@ -23,6 +23,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
@@ -74,6 +75,10 @@ interface ChatHeaderProps {
   onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  /** The tabs beside the chat, of which the title is the first. */
+  tabs?: ReactNode;
+  /** Set while another tab is shown; the title then leads back to the chat. */
+  onShowChat?: (() => void) | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -102,6 +107,8 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  tabs,
+  onShowChat,
 }: ChatHeaderProps) {
   const gt = useGT();
   const m = useMessages();
@@ -328,7 +335,7 @@ export const ChatHeader = memo(function ChatHeader({
     >
       <WorkspaceBreadcrumb
         ariaLabel={gt`Thread breadcrumb`}
-        className="flex-1 overflow-clip [overflow-clip-margin:2px]"
+        className={cn("overflow-clip [overflow-clip-margin:2px]", tabs ? "shrink" : "flex-1")}
       >
         {activeProject ? (
           <>
@@ -436,9 +443,13 @@ export const ChatHeader = memo(function ChatHeader({
                   type="button"
                   aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
                   aria-haspopup="menu"
-                  onClick={openMenuFromTitle}
+                  onClick={onShowChat ?? openMenuFromTitle}
                   onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
-                  className="group/thread-title inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className={cn(
+                    "group/thread-title inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    tabs && "relative h-6 max-w-60 overflow-hidden rounded-md px-2",
+                    tabs && (onShowChat ? "text-muted-foreground hover:bg-accent/60" : "bg-accent"),
+                  )}
                 />
               }
               label={<div dir={textDirection(activeThreadTitle)}>{activeThreadTitle}</div>}
@@ -449,7 +460,11 @@ export const ChatHeader = memo(function ChatHeader({
               <ChevronDownIcon
                 aria-hidden
                 data-thread-title-chevron
-                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100"
+                className={cn(
+                  "size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100",
+                  // Over the title's end, or its room shows as a gap on the tab.
+                  tabs && "absolute inset-y-0 end-0 h-full w-5 bg-accent pe-1.5",
+                )}
               />
             </SharedTooltipTrigger>
           ) : (
@@ -485,6 +500,7 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {tabs}
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

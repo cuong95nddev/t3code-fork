@@ -12,6 +12,8 @@ import { closePreviewSession } from "../components/preview/closePreviewSession";
 import { useThreadTerminalActions } from "../components/terminal/useThreadTerminalActions";
 import { useMessages } from "gt-react";
 
+import { hasCenter } from "~/addons/center-tabs/placement";
+import { panelPart } from "~/addons/center-tabs/placement.logic";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "../lib/terminalCloseConfirm";
 import { focusPanelTerminalAfterClose } from "../lib/terminalFocus";
@@ -50,9 +52,10 @@ export function useRightPanelSurfaceClose(input: {
   );
   const terminalActions = useThreadTerminalActions(threadRef);
   const storeCloseTerminal = useTerminalUiStateStore((state) => state.closeTerminal);
-  const surfaces = useRightPanelStore(
-    (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).surfaces,
-  );
+  const surfaces = useRightPanelStore((state) => {
+    const thread = selectThreadRightPanelState(state.byThreadKey, threadRef);
+    return (hasCenter() ? panelPart(thread) : thread).surfaces;
+  });
 
   const releaseSurfaceResources = (ref: ScopedThreadRef, surface: RightPanelSurface) => {
     // Without preview access, server state remains until an authorized close or restart.

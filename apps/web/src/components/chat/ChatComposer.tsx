@@ -420,6 +420,7 @@ import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
+import { HandoffButton, type HandoffTarget } from "~/addons/handoff/HandoffButton";
 import { useFreshSessionArmed } from "./freshSessionArms";
 
 function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
@@ -591,6 +592,7 @@ export interface ChatComposerProps {
   activeProjectId: ProjectId | null;
   projectName?: string | undefined;
 
+  handoff: HandoffTarget;
   compactThreadUnavailable: boolean;
   compactDisabled: boolean;
 
@@ -5635,6 +5637,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
+                    <HandoffButton
+                      {...props.handoff}
+                      environmentId={environmentId}
+                      threadId={activeThreadId}
+                      runs={activeThreadRuns}
+                      canSteer={canSteer}
+                      runtimeMode={runtimeMode}
+                    />
                     {speechControls}
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}

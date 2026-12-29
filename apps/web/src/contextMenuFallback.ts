@@ -545,7 +545,7 @@ export function showContextMenuFallback<T extends string>(
         }
 
         if (typeof item.checked === "boolean") {
-          button.setAttribute("role", "menuitemradio");
+          button.setAttribute("role", item.onPick ? "menuitemcheckbox" : "menuitemradio");
           button.setAttribute("aria-checked", item.checked ? "true" : "false");
           const check = item.checked ? createIconElement("check", "neutral") : null;
           if (check) {
@@ -745,7 +745,20 @@ export function showContextMenuFallback<T extends string>(
           } else {
             button.addEventListener("click", () => {
               stopSafePolygonFromLevel(level);
-              if (canDismissFromPointer) cleanup(item.id);
+              if (!canDismissFromPointer) return;
+              if (!item.onPick) {
+                cleanup(item.id);
+                return;
+              }
+              const index = [...inner.children].indexOf(button);
+              const { scrollTop } = inner;
+              openMenu(item.onPick(), preferredLeft, preferredTop, level, parentTrigger);
+              parentTrigger?.setAttribute("aria-expanded", "true");
+              const next = menuStack[level]!;
+              next.firstElementChild!.scrollTop = scrollTop;
+              const same = next.firstElementChild!.children[index] as HTMLElement | undefined;
+              // A disabled item takes no focus, and focus outside the menu would close it.
+              (same?.matches("button:not(:disabled)") ? same : next).focus({ preventScroll: true });
             });
           }
         }

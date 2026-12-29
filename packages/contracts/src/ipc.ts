@@ -34,6 +34,11 @@ export interface ContextMenuItem<T extends string = string> {
   iconImage?: string;
   separatorBefore?: boolean;
   checked?: boolean;
+  /**
+   * Runs the pick and keeps the menu open, showing the entries it returns in place of this item and
+   * its siblings.
+   */
+  onPick?: () => readonly ContextMenuItem<T>[];
   children?: readonly ContextMenuItem<T>[];
 }
 
