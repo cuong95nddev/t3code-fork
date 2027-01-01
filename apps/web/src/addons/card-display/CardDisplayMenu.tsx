@@ -85,20 +85,12 @@ const GROUPS = [
   }>;
 }>;
 
-/** The folder heading names the project, and folder rows always show the time. */
-const NOT_IN_FOLDERS = new Set<string>(["projectIcon", "projectName", "time"]);
-/** What a folder row fits without its details line. */
-const ON_ONE_LINE = new Set<string>(["preview", "issues", "terminals"]);
-
 function saveLayout(layout: SidebarRowLayout) {
   updateClientSettings({
     sidebarRowLayout: storedSidebarRowLayout(layout),
     sidebarRowLayoutSetAt: localSidebarRowLayoutSetAt(),
   });
 }
-
-const isDisabled = (id: string, folders: boolean, details: boolean) =>
-  folders && !details && !ON_ONE_LINE.has(id);
 
 export const CARD_DISPLAY_SETTINGS_ACTION = "addon:card-display:settings" as const;
 type CardDisplayId = `addon:card-display:${string}`;
@@ -110,43 +102,26 @@ type CardDisplayEntry = ContextMenuItem<CardDisplayId>;
 function cardDisplayEntries(resolve: MessageResolver): CardDisplayEntry[] {
   const settings = getClientSettings();
   const layout = resolveSidebarRowLayout(settings.sidebarRowLayout);
-  const folders = settings.boringSidebarEnabled;
-  const details = settings.boringSidebarMultilineRows;
   const previewShown = readPreviewShown();
   const picks = (change: () => void) => () => {
     change();
     return cardDisplayEntries(resolve);
   };
   return [
-    ...(folders
-      ? [
-          {
-            id: "addon:card-display:details" as const,
-            label: resolve(msg("Details line")),
-            checked: details,
-            onPick: picks(() => {
-              void updateClientSettings({ boringSidebarMultilineRows: !details });
-            }),
-          },
-        ]
-      : []),
     ...GROUPS.flatMap((group, groupIndex) =>
-      group.items
-        .filter(({ id }) => !(folders && NOT_IN_FOLDERS.has(id)))
-        .map(({ id, label }, index): CardDisplayEntry => {
-          const shown = id === "preview" ? previewShown : showsItem(layout, id);
-          return {
-            id: `addon:card-display:${id}`,
-            label: resolve(label),
-            checked: shown,
-            disabled: isDisabled(id, folders, details),
-            separatorBefore: index === 0 && (groupIndex > 0 || folders),
-            onPick: picks(() => {
-              if (id === "preview") writePreviewShown(!shown);
-              else saveLayout(setItemShown(layout, id, !shown));
-            }),
-          };
-        }),
+      group.items.map(({ id, label }, index): CardDisplayEntry => {
+        const shown = id === "preview" ? previewShown : showsItem(layout, id);
+        return {
+          id: `addon:card-display:${id}`,
+          label: resolve(label),
+          checked: shown,
+          separatorBefore: index === 0 && groupIndex > 0,
+          onPick: picks(() => {
+            if (id === "preview") writePreviewShown(!shown);
+            else saveLayout(setItemShown(layout, id, !shown));
+          }),
+        };
+      }),
     ),
     {
       id: "addon:card-display:reset",
@@ -189,8 +164,6 @@ export function CardDisplayMenu() {
   const layout = resolveSidebarRowLayout(
     useClientSettings((settings) => settings.sidebarRowLayout),
   );
-  const folders = useClientSettings((settings) => settings.boringSidebarEnabled);
-  const details = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const [previewShown, setPreviewShown] = usePreviewShown();
   const isDefault = isDefaultSidebarRowLayout(layout) && previewShown;
 
@@ -206,40 +179,23 @@ export function CardDisplayMenu() {
         sideOffset={0}
         anchor={{ getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }}
       >
-        {folders ? (
-          <>
-            <MenuCheckboxItem
-              closeOnClick={false}
-              checked={details}
-              onCheckedChange={(checked) =>
-                updateClientSettings({ boringSidebarMultilineRows: checked })
-              }
-            >
-              <T>Details line</T>
-            </MenuCheckboxItem>
-            <MenuSeparator />
-          </>
-        ) : null}
         {GROUPS.map((group) => (
           <Fragment key={group.label}>
             <MenuGroup>
               <MenuGroupLabel inset>{m(group.label)}</MenuGroupLabel>
-              {group.items.map(({ id, label }) =>
-                folders && NOT_IN_FOLDERS.has(id) ? null : (
-                  <MenuCheckboxItem
-                    key={id}
-                    closeOnClick={false}
-                    disabled={isDisabled(id, folders, details)}
-                    checked={id === "preview" ? previewShown : showsItem(layout, id)}
-                    onCheckedChange={(checked) => {
-                      if (id === "preview") setPreviewShown(checked);
-                      else saveLayout(setItemShown(layout, id, checked));
-                    }}
-                  >
-                    {m(label)}
-                  </MenuCheckboxItem>
-                ),
-              )}
+              {group.items.map(({ id, label }) => (
+                <MenuCheckboxItem
+                  key={id}
+                  closeOnClick={false}
+                  checked={id === "preview" ? previewShown : showsItem(layout, id)}
+                  onCheckedChange={(checked) => {
+                    if (id === "preview") setPreviewShown(checked);
+                    else saveLayout(setItemShown(layout, id, checked));
+                  }}
+                >
+                  {m(label)}
+                </MenuCheckboxItem>
+              ))}
             </MenuGroup>
           </Fragment>
         ))}

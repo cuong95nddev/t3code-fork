@@ -154,7 +154,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
                   setCutOffName(name.scrollWidth > name.clientWidth ? group.displayName : null),
                 );
               }}
-              className={`min-w-0 flex-1 truncate text-sm font-medium ${projectNameColorClassName(group.projectIcon, group.displayName)}`}
+              className={`-ms-1 min-w-0 flex-1 truncate text-xs font-normal ${projectNameColorClassName(group.projectIcon, group.displayName)}`}
               dir={textDirection(group.displayName)}
             />
           }

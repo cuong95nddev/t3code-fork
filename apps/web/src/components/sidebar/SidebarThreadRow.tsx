@@ -1807,7 +1807,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const joinedLine = withoutStraySpacers(
     (["top", "middle", "bottom"] as const)
       .filter((line) => line !== titleLine)
-      .flatMap((line) => withoutFolderItems(props.layout[line]))
+      .flatMap((line, index, lines) =>
+        withoutFolderItems(props.layout[line]).filter(
+          // An earlier line's spacer pushed its time right; joined, it would strand the next line's items.
+          (token) => token.id !== "spacer" || index === lines.length - 1,
+        ),
+      )
       .concat(outlineEnd),
   );
   // In the row layout an end sits right after a spacer, or after a title stretching on a line
@@ -2090,15 +2095,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-xs font-medium",
-                        topStatus.className,
-                      )}
-                    >
-                      <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
-                    </span>
+                    multiline && !outline ? (
+                      <span className="text-xs">{statusNode}</span>
+                    ) : (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 text-xs font-medium",
+                          topStatus.className,
+                        )}
+                      >
+                        <TopStatusIcon icon={topStatus.icon} />
+                        {outline ? null : topStatus.label}
+                      </span>
+                    )
                   ) : outline ? null : (
                     <span className="text-xs">
                       <RelativeTimeLabel

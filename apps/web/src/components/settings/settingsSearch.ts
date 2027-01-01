@@ -583,14 +583,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
   },
   {
-    id: "boring-sidebar-multiline",
-    title: msg("Two-line folder rows"),
-    to: "/settings/labs",
-    // Shown inside the boring sidebar row only while it is on, so search lands on the parent.
-    targetId: "boring-sidebar",
-    searchTerms: [msg("beta boring sidebar folder rows multiline branch pull request details")],
-  },
-  {
     id: "broadcast-mode",
     title: msg("Broadcast mode"),
     to: "/settings/labs",
@@ -2017,7 +2009,6 @@ const SETTINGS_SUBSECTIONS = {
     title: msg("Beta"),
     rows: [
       "boring-sidebar",
-      "boring-sidebar-multiline",
       "thread-groups",
       "thread-group-tint",
       "broadcast-mode",
