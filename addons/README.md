@@ -8,9 +8,6 @@ This branch is T3 Code's release tag plus the web UI's add-ons and a theme.
 - `addons/themes/`: themes. Copy one into `~/.t3/userdata/themes/`, then pick it in
   **Settings → Appearance**.
 
-It shows Tern's name and logo (`apps/web/src/addons/brand/`, `apps/web/public/`). Texts about the T3 Code
-app, its server and T3 Connect keep their names, as they are about those.
-
 ## Use it
 
 ```sh
@@ -37,4 +34,4 @@ echo <new> > addons/T3_VERSION
 Then install, build and test, commit, and `git push --force-with-lease`.
 
 This is an unofficial fork of the T3 Code source, not affiliated with, endorsed by, or maintained by
-T3 Tools. T3 Code's name and logos are T3 Tools' (`TRADEMARK.md`).
+T3 Tools. The MIT license covers the source only, not T3 Code's name and logos (`TRADEMARK.md`).
