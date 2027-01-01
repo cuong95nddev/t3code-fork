@@ -3,8 +3,8 @@
 This branch is T3 Code's release tag plus the web UI's add-ons and a theme.
 
 - `apps/web/src/addons/`: the Handoff button, the agent's latest words on sidebar cards, the
-  Threads / Projects switch, Card display, and tabs beside the chat. T3's own files only get the
-  few lines that mount them.
+  Threads / Projects switch, drag to reorder in Projects, Card display, and tabs beside the chat.
+  T3's own files only get the few lines that mount them.
 - `addons/themes/`: themes. Copy one into `~/.t3/userdata/themes/`, then pick it in
   **Settings → Appearance**.
 
