@@ -1897,6 +1897,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // size like its contents do.
   const [previewShown] = usePreviewShown();
   const showsPreview = previewShown && thread.latestRun !== null && !props.preview;
+  const busy = status === "preparing" || status === "working" || status === "waiting";
   const cardHeight = `${sidebarCardHeightRem({
     middleFolds,
     bottomFolds,
@@ -2204,7 +2205,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {props.sweepAction !== null ? dragDestination : null}
           </div>
-          {previews ? <ThreadPreviewLine threadKey={threadKey} read={leased} /> : null}
+          {previews ? <ThreadPreviewLine threadKey={threadKey} read={leased} busy={busy} /> : null}
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
       </li>
@@ -2394,7 +2395,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {titleLineItems}
             </div>
           )}
-          {showsPreview ? <ThreadPreviewLine threadKey={threadKey} read={leased} /> : null}
+          {showsPreview ? (
+            <ThreadPreviewLine threadKey={threadKey} read={leased} busy={busy} />
+          ) : null}
           {metaLine}
         </div>
       </ThreadHoverCardTrigger>
