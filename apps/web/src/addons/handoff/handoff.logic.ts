@@ -83,9 +83,11 @@ export function parseLimit(value: string): number | null {
   return Number.isNaN(limit) ? null : Math.min(100, Math.max(1, limit));
 }
 
-export function handoffPath(folder: string, now: Date): string {
-  const stamp = now.toISOString().slice(0, 19).replace("T", "-").replaceAll(":", "");
-  return `${handoffFolder(folder)}/${stamp}.md`;
+/** Named after the thread too, as threads that share a folder can hand off in the same second. */
+export function handoffPath(folder: string, at: Date, threadId: string): string {
+  const stamp = at.toISOString().slice(0, 19).replace("T", "-").replaceAll(":", "");
+  const thread = threadId.replace(/[^0-9a-z]/gi, "").slice(-8);
+  return `${handoffFolder(folder)}/${stamp}-${thread}.md`;
 }
 
 export function handoffRequest(path: string, goesOn: boolean): string {
@@ -93,7 +95,7 @@ export function handoffRequest(path: string, goesOn: boolean): string {
     ? "A fresh conversation then goes on from it."
     : "I will go on from it later, in a fresh conversation.";
   // oxlint-disable-next-line t3code/no-untranslated-copy -- the agent reads this, not the user
-  return `Hand off this conversation. Finish the step you are on, start nothing new, and write a handoff to \`${path}\` in this workspace: what the task is, what is done, what is left, the decisions taken and why, and the files that matter, so a fresh conversation can go on without this one. Do not commit it. Then end your turn. ${next}`;
+  return `Hand off this conversation. Finish the step you are on, start nothing new, and write a handoff to \`${path}\` in this workspace: what the task is, what is done, what is left, the decisions taken and why, and the files that matter, so a fresh conversation can go on without this one. Subagents and background tasks still running stop when this conversation ends: wait for those whose results are needed, and list in the handoff any to start again. Do not commit it. Then end your turn. ${next}`;
 }
 
 export function continueRequest(path: string): string {

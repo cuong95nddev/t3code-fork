@@ -5,9 +5,15 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { MessageId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  MessageId,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ForwardIcon } from "lucide-react";
@@ -133,7 +139,10 @@ export function HandoffButton({
   const limit = auto ? autoLimit(settings.limit) : settings.limit;
   const overLimit = percentage !== null && limit !== null && percentage >= limit;
 
-  const send = async (parts: ReadonlyArray<{ text: string; fresh: boolean }>) => {
+  const send = async (
+    parts: ReadonlyArray<{ text: string; fresh: boolean }>,
+    autoRun?: OrchestrationV2Run,
+  ) => {
     let messages = parts;
     if (threadId === null || inFlight.current) return false;
     inFlight.current = true;
@@ -166,6 +175,14 @@ export function HandoffButton({
       const result = await startTurn({
         environmentId,
         input: {
+          // Another app with the thread open can hand off the same run; the server takes one of each.
+          ...(autoRun === undefined
+            ? {}
+            : {
+                commandId: CommandId.make(
+                  `handoff-auto:${autoRun.id}:${fresh ? "continue" : "request"}`,
+                ),
+              }),
           threadId,
           message: {
             messageId: fresh
@@ -193,12 +210,14 @@ export function HandoffButton({
     return sent;
   };
 
-  const handOff = async () => {
+  const handOff = async (autoRun?: OrchestrationV2Run) => {
     if (disabled || threadId === null) return;
-    const path = handoffPath(settings.folder, new Date());
+    // The run's own time, so that apps handing off the same run name the same file
+    const at = autoRun?.startedAt ? DateTime.toDateUtc(autoRun.startedAt) : new Date();
+    const path = handoffPath(settings.folder, at, threadId);
     const request = { text: handoffRequest(path, goesOn), fresh: false };
     if (goesOn) {
-      await send([request, { text: continueRequest(path), fresh: true }]);
+      await send([request, { text: continueRequest(path), fresh: true }], autoRun);
     } else if (await send([request])) {
       setWaiting((current) => ({ ...current, [threadId]: path }));
     }
@@ -216,7 +235,8 @@ export function HandoffButton({
         )?.id
       : undefined;
   const autoHandOff = useEffectEvent((runId: string) => {
-    if (threadId !== null && claimAutoHandoff(threadId, runId)) void handOff();
+    const run = runs.find(({ id }) => id === runId);
+    if (threadId !== null && run && claimAutoHandoff(threadId, runId)) void handOff(run);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Sends the server a command when the usage it reports crosses the limit; no user action or render output carries that.
   useEffect(() => {

@@ -55,6 +55,8 @@ describe("handoff", () => {
     for (const folder of ["", "/tmp", "~/x", "C:\\x", "a/../../b", "a`b"]) {
       expect(handoffFolder(folder)).toBe(".handoffs");
     }
-    expect(handoffPath("docs", new Date("2026-12-29T03:04:05Z"))).toBe("docs/2026-12-29-030405.md");
+    expect(
+      handoffPath("docs", new Date("2026-12-29T03:04:05Z"), "53da948f-6643-4d62-ad81-35599e78df4b"),
+    ).toBe("docs/2026-12-29-030405-9e78df4b.md");
   });
 });

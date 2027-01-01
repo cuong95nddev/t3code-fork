@@ -592,7 +592,7 @@ export interface ChatComposerProps {
   activeProjectId: ProjectId | null;
   projectName?: string | undefined;
 
-  handoff: HandoffTarget;
+  handoff: HandoffTarget | null;
   compactThreadUnavailable: boolean;
   compactDisabled: boolean;
 
@@ -5637,14 +5637,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
-                    <HandoffButton
-                      {...props.handoff}
-                      environmentId={environmentId}
-                      threadId={activeThreadId}
-                      runs={activeThreadRuns}
-                      canSteer={canSteer}
-                      runtimeMode={runtimeMode}
-                    />
+                    {props.handoff ? (
+                      <HandoffButton
+                        {...props.handoff}
+                        environmentId={environmentId}
+                        threadId={activeThreadId}
+                        runs={activeThreadRuns}
+                        canSteer={canSteer}
+                        runtimeMode={runtimeMode}
+                      />
+                    ) : null}
                     {speechControls}
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}

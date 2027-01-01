@@ -4766,15 +4766,22 @@ export default function ChatView(props: ChatViewProps) {
                                 onPageScrollKeyUp={onComposerPageScrollKeyUpStable}
                                 onPageScrollRelease={onComposerPageScrollReleaseStable}
                                 onCompactContext={onComposerCompactContextStable}
-                                handoff={{
-                                  available:
-                                    freshSessionAvailable &&
-                                    canOperateThread &&
-                                    !activeEnvironmentUnavailable &&
-                                    missingWorkspace === null,
-                                  planMode: serverThread?.interactionMode === "plan",
-                                  contextWindow: activeContextWindow,
-                                }}
+                                handoff={
+                                  // A side chat starts with its parent's full context and a brief not
+                                  // to do its work; going on from a handoff would do just that. A
+                                  // subagent answers to its parent.
+                                  sideThreadKind !== null
+                                    ? null
+                                    : {
+                                        available:
+                                          freshSessionAvailable &&
+                                          canOperateThread &&
+                                          !activeEnvironmentUnavailable &&
+                                          missingWorkspace === null,
+                                        planMode: serverThread?.interactionMode === "plan",
+                                        contextWindow: activeContextWindow,
+                                      }
+                                }
                                 onSend={onComposerSendStable}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                                 threadOwesWork={threadOwesWorkStable}
